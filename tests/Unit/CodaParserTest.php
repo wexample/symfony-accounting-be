@@ -60,4 +60,36 @@ class CodaParserTest extends TestCase
         $this->assertSame(110050, $statement->balances[0]->balance);
         $this->assertSame('2026-03-31', $statement->balances[0]->date->format('Y-m-d'));
     }
+
+    /**
+     * Fields are cut by character: an accented letter in a communication or
+     * in a name leaves the date and the communication after it in place,
+     * whether the file comes one byte per character, as banks write it, or
+     * already in UTF-8.
+     */
+    public function testAnAccentedLetterLeavesTheFieldsAfterItInPlace(): void
+    {
+        $content = implode("\n", [
+            self::record([1 => '0000003102600005        00000000000000BANQUE TEST                 GKCCBEBB   00123456749 00000                                       2']),
+            self::record([1 => '1', 2 => '2', 3 => '001', 6 => 'BE68539007547034', 40 => 'EUR', 43 => '0', 44 => '000000001000000', 59 => '010326', 65 => 'SOCIETE TEST']),
+            self::record([1 => '21', 3 => '0001', 7 => '0000', 11 => 'REF0000000000000003AA', 32 => '0', 33 => '000000000050000', 48 => '120326', 54 => '00150000', 62 => '0', 63 => "LOYER F\xC9VRIER", 116 => '130326', 122 => '001', 126 => '1', 128 => '0']),
+            self::record([1 => '22', 3 => '0001', 7 => '0000', 99 => 'BBRUBEBB', 126 => '1']),
+            self::record([1 => '23', 3 => '0001', 7 => '0000', 11 => 'BE71096123456769                  EUR', 48 => "SOCI\xC9T\xC9 DUPR\xC9", 83 => ' BAIL 2026/03 APPARTEMENT 4 RUE DES LILAS 9', 126 => '0']),
+            self::record([1 => '8', 2 => '001', 5 => 'BE68539007547034', 42 => '0', 43 => '000000001050000', 58 => '310326']),
+            self::record([1 => '9', 17 => '000000000000000', 32 => '000000000050000', 128 => '2']),
+        ]);
+
+        foreach ([$content, mb_convert_encoding($content, 'UTF-8', 'ISO-8859-1')] as $file) {
+            $statement = (new CodaBankStatementParser())->parse($file);
+
+            $this->assertCount(1, $statement->transactions);
+            [$rent] = $statement->transactions;
+            $this->assertSame(5000, $rent->amount);
+            $this->assertSame('2026-03-13', $rent->date->format('Y-m-d'));
+            $this->assertSame('SOCIÉTÉ DUPRÉ', $rent->counterpartyName);
+            $this->assertSame('BE71096123456769', $rent->counterpartyIban);
+            $this->assertSame('SOCIÉTÉ DUPRÉ LOYER FÉVRIER BAIL 2026/03 APPARTEMENT 4 RUE DES LILAS 9', $rent->label);
+            $this->assertSame(105000, $statement->balances[0]->balance);
+        }
+    }
 }

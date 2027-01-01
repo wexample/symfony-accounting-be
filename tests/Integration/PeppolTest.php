@@ -28,7 +28,7 @@ class PeppolTest extends AbstractBeTestCase
         $party->getOrganization()->setLegalIdentifier('0417.497.106')->setAddress($this->address('Avenue Louise 10', '1050', 'Ixelles', 'BE'));
 
         $factory = $this->service(InvoiceFactory::class);
-        $invoice = $factory->create($ledger, party: $party, title: 'PO-77');
+        $invoice = $factory->create($ledger, party: $party, dateInvoice: new \DateTimeImmutable('2026-03-01'), title: 'PO-77');
         $factory->addItem($invoice, 'Consulting', 50000, 150);
         $factory->addItem($invoice, 'Book', 2000, 300, vatRate: 600, goods: true);
         $invoice->setPriceDiscount(1000, PriceUnit::Money);
@@ -101,7 +101,7 @@ class PeppolTest extends AbstractBeTestCase
         $xml = $this->service(UblInvoiceBuilder::class)->build($sale);
 
         // The buyer's books receive it.
-        $buyer = $this->service(\Wexample\SymfonyAccounting\Service\Ledger\LedgerService::class)->create('Buyer SA', $this->country('BE'), fiscalYearStart: new \DateTimeImmutable('2026-01-01'));
+        $buyer = $this->openFiscalYearsUntilToday($this->service(\Wexample\SymfonyAccounting\Service\Ledger\LedgerService::class)->create('Buyer SA', $this->country('BE'), fiscalYearStart: new \DateTimeImmutable('2026-01-01')));
         $result = $this->service(\Wexample\SymfonyAccounting\Service\Document\UblInvoiceReader::class)->read($buyer, $xml);
         $purchase = $result->invoice;
 
